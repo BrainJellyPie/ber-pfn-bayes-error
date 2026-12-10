@@ -1,0 +1,4 @@
+work/
+results_fullval/
+__pycache__/
+*.pyc

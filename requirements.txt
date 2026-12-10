@@ -1,0 +1,9 @@
+numpy>=2.5
+scipy>=1.18
+pandas>=3.0
+scikit-learn>=1.9
+lightgbm>=4.7
+pyarrow
+pillow
+onnxruntime
+tokenizers

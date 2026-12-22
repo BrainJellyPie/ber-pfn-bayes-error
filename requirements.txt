@@ -3,7 +3,7 @@ scipy>=1.18
 pandas>=3.0
 scikit-learn>=1.9
 lightgbm>=4.7
-pyarrow
-pillow
-onnxruntime
-tokenizers
+pyarrow>=26.0
+pillow>=13.0
+onnxruntime>=1.29
+tokenizers>=0.23

@@ -1,60 +1,89 @@
-"""Run every step of the BER-PFN experiments in order.
+"""Reproduce the experiments of the paper, from the public data files to the tables of results.
 
-usage: python run_all_berpfn_experiments.py [FIRST_STEP]
+usage: python run_all_berpfn_experiments.py [STEP]
 
-The data files listed in README.md must be in <work>/data. The features, simulated tasks and evaluation rows are
-written incrementally and reused when the same command is run again, so after an interruption the sequence can be
-restarted from the interrupted step: FIRST_STEP (an integer, the number printed before each step) starts it there.
+The data files listed in README.md belong in work/data. STEP is the number of the first step (default 0).
 """
-import os, sys, subprocess, time
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import paths
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-BANK = os.path.join(paths.WORK, "bank")
-EVALS = os.path.join(paths.WORK, "evals")
-TAB = "mnist,fashion,letter,covtype,pendigits,satimage,optdigits"
-EMB = "agnews,c10_clip,c10_rn18,c100_clip"
+import os
+import subprocess
+import sys
+
+FEATURES = (
+    "c10_clip,c10_rn18,c100_clip,agnews,c10_rn18_more,c100_clip_more,agnews_more,c10_dino,c100_dino,"
+    "plankton,benthic,turkey,micebone,plankton_dino,benthic_dino,turkey_dino,micebone_dino"
+)
+SEEDS = "0,1,2,3,4"
 
 STEPS = [
-    # frozen features of the image and text datasets
-    ["extract_embeddings.py", paths.DATA, "1"],
-    # reduced comparison estimator BER-PFN-base
-    ["base_estimator.py"],
-    # simulated tasks: OUT SEED N_TASKS MONTE_CARLO_SIZE [SLOW_BASELINES_EVERY]
-    ["gen_bank.py", os.path.join(BANK, "train_s404.pkl"), "404", "5000", "15000"],
-    ["gen_bank.py", os.path.join(BANK, "train_s414.pkl"), "414", "5000", "15000"],
-    ["gen_bank.py", os.path.join(BANK, "val_s505.pkl"), "505", "2000", "15000"],
-    ["gen_bank.py", os.path.join(BANK, "test_s606.pkl"), "606", "2000", "50000", "5"],
-    ["gen_bank.py", os.path.join(BANK, "cal_s707.pkl"), "707", "500", "15000"],
-    ["gen_bank.py", os.path.join(BANK, "cal_s717.pkl"), "717", "500", "15000"],
-    # benchmarks with real inputs: SUITE SHARD N_SHARDS OUT [REPRESENTATIONS]
-    ["real_suites.py", "teacher", "0", "1", os.path.join(EVALS, "teacher_tab.pkl"), TAB],
-    ["real_suites.py", "teacher", "0", "1", os.path.join(EVALS, "teacher_emb.pkl"), EMB],
-    ["real_suites.py", "feebee", "0", "1", os.path.join(EVALS, "feebee_tab.pkl"), TAB],
-    ["real_suites.py", "feebee", "0", "1", os.path.join(EVALS, "feebee_emb.pkl"), EMB],
-    ["real_suites.py", "c10h", "0", "1", os.path.join(EVALS, "c10h_emb.pkl")],
-    ["real_suites.py", "ladder", "0", "1", os.path.join(EVALS, "ladder_all.pkl")],
-    # choice of the anchor on validation tasks and the development representations
-    ["anchor_study.py"],
-    # final model, interval calibration, ablations and evaluation
-    ["make_results.py"],
-    # repeated ablations and prior variants with five seeds, recalibrated Cover-Hart baselines
-    ["multiseed.py", "1,2,3,4"],
-    ["prior_variants.py", "0,1,2,3,4"],
-    ["recalibrated_ch.py"],
-    # learning curves of reference classifiers on real labels
-    ["classifier_curves.py"],
+    # features, tables and simulated tasks
+    "extract_features.py " + FEATURES,
+    "scientific_tables.py",
+    "berpfn_base.py",
+    "simulate_tasks.py train_404",
+    "simulate_tasks.py train_414",
+    "simulate_tasks.py validation_505",
+    "simulate_tasks.py test_606",
+    "simulate_tasks.py calibration_707",
+    "simulate_tasks.py calibration_717",
+    "irrelevant_features.py tasks",
+    # the estimator
+    "train.py",
+    # main benchmarks with real inputs and choice of the anchor
+    "real_benchmarks.py semi_synthetic",
+    "real_benchmarks.py label_noise",
+    "real_benchmarks.py cifar10h",
+    "real_benchmarks.py real_labels",
+    "real_benchmarks.py real_labels_tables",
+    "anchor_selection.py",
+    # variants of the semi-synthetic benchmark
+    "benchmark_variants.py noisy_teacher",
+    "benchmark_variants.py other_teachers",
+    "benchmark_variants.py two_classes",
+    "benchmark_variants.py class_noise",
+    "larger_datasets.py",
+    "preprocessing.py",
+    # recurring inputs, human labels and simulated measurements
+    "recurring_inputs.py tables",
+    "recurring_inputs.py variants",
+    "recurring_inputs.py stations",
+    "human_labels.py cifar10h_pools",
+    "human_labels.py annotated_images",
+    "human_labels.py annotated_images_dino",
+    "photon_counts.py",
+    # classifiers trained on real labels
+    "learning_curves.py",
+    "classifiers.py",
+    "large_tables.py tables",
+    "large_tables.py higgs",
+    # semi-synthetic datasets with chosen Bayes errors
+    "chosen_bayes_errors.py further_representations",
+    "chosen_bayes_errors.py small",
+    "chosen_bayes_errors.py below_classifier",
+    "chosen_bayes_errors.py at_classifier",
+    "chosen_bayes_errors.py large_tables",
+    "chosen_bayes_errors.py many_classes",
+    # other estimators and reduced models
+    "classical_estimators.py",
+    "reference_estimators.py calibrated",
+    "reference_estimators.py linear",
+    "reference_estimators.py recalibrated",
+    "ablations.py " + SEEDS,
+    "prior_and_statistics.py " + SEEDS,
+    "irrelevant_features.py compare",
+    # tables of results
+    "benchmark_summary.py",
+    "classifier_comparison.py",
+    "estimator_comparison.py",
+    "interval_baselines.py",
+    "prior_distance.py",
+    "robustness_summary.py",
 ]
 
 if __name__ == "__main__":
+    folder = os.path.dirname(os.path.abspath(__file__))
+    environment = dict(os.environ, OMP_NUM_THREADS="1", PYTHONWARNINGS="ignore")
     first = int(sys.argv[1]) if len(sys.argv) > 1 else 0
-    for d in (paths.WORK, BANK, EVALS, paths.RESULTS):
-        os.makedirs(d, exist_ok=True)
-    t0 = time.time()
-    for i, step in enumerate(STEPS):
-        if i < first:
-            continue
-        print(f"[{i}] {' '.join(step)}", flush=True)
-        subprocess.run([sys.executable, os.path.join(HERE, step[0])] + step[1:], check=True)
-    print(f"all steps finished in {time.time() - t0:.0f}s", flush=True)
+    for i, step in enumerate(STEPS[first:], first):
+        print(f"step {i}: {step}", flush=True)
+        subprocess.run([sys.executable, *step.split()], cwd=folder, env=environment, check=True)
